@@ -48,8 +48,7 @@ document.addEventListener('DOMContentLoaded', async function() {
 
   // 如果脚本未注入，则设置按钮为可点击状态
   permissionBtn.disabled = false;
-  permissionBtn.textContent = '🚀 启用功能';
-
+  permissionBtn.textContent = '点击此按钮以授权/启动注入';
 
 
   // 2. Add a SINGLE click listener to the button. This handles ALL cases.
