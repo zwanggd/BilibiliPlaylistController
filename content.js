@@ -11,6 +11,79 @@ function debounce(func, wait) {
     };
 }
 
+// Check if extension has necessary permissions and DOM is ready
+function checkPermissionsAndInitialize() {
+    // Check if we have access to chrome APIs
+    if (!chrome || !chrome.runtime) {
+        console.error('[PlaylistManager] Chrome extension APIs not available');
+        return false;
+    }
+
+    // Check if we're on the correct domain
+    if (!window.location.hostname.includes('bilibili.com')) {
+        console.log('[PlaylistManager] Not on Bilibili domain, skipping initialization');
+        return false;
+    }
+
+    // Check if document is ready
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(initializePlaylistManager, 500);
+        });
+        return false;
+    }
+
+    return true;
+}
+
+// Enhanced DOM ready detection
+function whenDOMReady(callback) {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', callback);
+    } else {
+        callback();
+    }
+}
+
+// Initialize the playlist manager with proper error handling
+function initializePlaylistManager() {
+    try {
+        if (window.playlistManager) {
+            console.log('[PlaylistManager] Already initialized, skipping');
+            return;
+        }
+
+        console.log('[PlaylistManager] Initializing...');
+        window.playlistManager = new BilibiliPlaylistManager();
+        console.log('[PlaylistManager] Initialized successfully');
+    } catch (error) {
+        console.error('[PlaylistManager] Initialization failed:', error);
+        
+        // Show user-friendly error message
+        const errorMsg = document.createElement('div');
+        errorMsg.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            background: rgba(255, 140, 0, 0.9);
+            color: white;
+            border-radius: 4px;
+            z-index: 9999;
+            font-size: 12px;
+            max-width: 300px;
+        `;
+        errorMsg.innerHTML = `
+            <div>播放列表控制扩展加载失败</div>
+            <div style="font-size: 11px; margin-top: 5px; opacity: 0.9;">
+                请刷新页面或检查扩展权限设置
+            </div>
+        `;
+        document.body.appendChild(errorMsg);
+        setTimeout(() => errorMsg.remove(), 5000);
+    }
+}
+
 class BilibiliPlaylistManager {
   constructor() {
     this.originalOrder = [];
@@ -19,62 +92,91 @@ class BilibiliPlaylistManager {
   }
 
   init() {
+    console.log('[PlaylistManager] Starting initialization...');
+    
     // Create separate observers for playlist and header
-    const playlistObserver = new MutationObserver((mutations) => {
+    this.playlistObserver = new MutationObserver((mutations) => {
       const playlist = document.querySelector('.video-pod__list');
       if (playlist && !this.originalOrder.length) {
+        console.log('[PlaylistManager] Playlist detected, saving original order');
         this.saveOriginalOrder();
         this.setupVideoNavigation();
       }
     });
 
-    const headerObserver = new MutationObserver((mutations) => {
+    this.headerObserver = new MutationObserver((mutations) => {
       const header = document.querySelector('.video-pod__header .header-top .left');
       if (header && !document.querySelector('.playlist-controls')) {
+        console.log('[PlaylistManager] Header detected, adding control buttons');
         this.addControlButtons();
-        this.buttonsAdded = true;
       }
     });
 
-    // Observe only specific parts of the DOM
-    const playlistContainer = document.querySelector('.video-pod');
-    if (playlistContainer) {
-        playlistObserver.observe(playlistContainer, {
-            childList: true,
-            subtree: true
-        });
-    }
+    // Wait a bit for page to stabilize before observing
+    setTimeout(() => {
+      // Observe only specific parts of the DOM
+      const playlistContainer = document.querySelector('.video-pod');
+      if (playlistContainer) {
+          console.log('[PlaylistManager] Setting up playlist observer');
+          this.playlistObserver.observe(playlistContainer, {
+              childList: true,
+              subtree: true
+          });
+      }
 
-    const headerContainer = document.querySelector('.video-pod__header');
-    if (headerContainer) {
-        headerObserver.observe(headerContainer, {
-            childList: true,
-            subtree: true
-        });
-    }
+      const headerContainer = document.querySelector('.video-pod__header');
+      if (headerContainer) {
+          console.log('[PlaylistManager] Setting up header observer');
+          this.headerObserver.observe(headerContainer, {
+              childList: true,
+              subtree: true
+          });
+      }
+    }, 200);
 
-    // Set up a retry mechanism for initial setup
-    const setupInterval = setInterval(() => {
+    const self = this;
+    let attempts = 0;
+    const maxAttempts = 15; // Increase max attempts
+    
+    const intervalId = setInterval(() => {
+        attempts++;
         const playlist = document.querySelector('.video-pod__list');
         const header = document.querySelector('.video-pod__header .header-top .left');
-        
-        if (playlist && !this.originalOrder.length) {
-            this.saveOriginalOrder();
-            this.setupVideoNavigation();
-        }
-        
-        if (header && !document.querySelector('.playlist-controls')) {
-            this.addControlButtons();
-            this.buttonsAdded = true;
+
+        if (playlist && !self.originalOrder.length) {
+            console.log('[PlaylistManager] Found playlist, saving order');
+            self.saveOriginalOrder();
+            self.setupVideoNavigation();
         }
 
-        if (this.originalOrder.length && this.buttonsAdded) {
-            clearInterval(setupInterval);
+        if (header && !document.querySelector('.playlist-controls')) {
+            console.log('[PlaylistManager] Found header, adding buttons');
+            self.addControlButtons();
+        }
+
+        if ((self.originalOrder.length && self.buttonsAdded) || attempts >= maxAttempts) {
+            console.log(`[PlaylistManager] Setup complete or max attempts reached (${attempts}/${maxAttempts})`);
+            clearInterval(intervalId);
         }
     }, 1000);
 
-    // Clean up interval after 10 seconds to prevent infinite running
-    setTimeout(() => clearInterval(setupInterval), 10000);
+    this.startMonitoring();
+  }
+
+  startMonitoring() {
+    this.domObserver = new MutationObserver((mutations) => {
+        const header = document.querySelector('.video-pod__header .header-top .left');
+        if (header && !document.querySelector('.playlist-controls')) {
+            console.log('[PlaylistManager] 检测到header变化，补充按钮');
+            this.addControlButtons();
+        }
+    });
+    
+
+    this.domObserver.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
   }
 
   setupVideoNavigation() {
@@ -463,21 +565,37 @@ class BilibiliPlaylistManager {
   }
 }
 
-// Initialize the playlist manager
-const playlistManager = new BilibiliPlaylistManager();
+// Initialize the playlist manager with proper timing and error handling
+if (checkPermissionsAndInitialize()) {
+    // Document is ready and permissions are available
+    setTimeout(initializePlaylistManager, 100);
+} else {
+    // Will be initialized via event listener in checkPermissionsAndInitialize
+    console.log('[PlaylistManager] Waiting for DOM ready or permission check...');
+}
 
 // Listen for messages from popup
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   try {
+    // Ensure playlist manager is initialized
+    if (!window.playlistManager) {
+      console.log('[PlaylistManager] Not initialized, attempting to initialize...');
+      initializePlaylistManager();
+      
+      if (!window.playlistManager) {
+        throw new Error('Playlist manager not available');
+      }
+    }
+
     switch (request.action) {
       case 'reverse':
-        playlistManager.reversePlaylist();
+        window.playlistManager.reversePlaylist();
         break;
       case 'shuffle':
-        playlistManager.shufflePlaylist();
+        window.playlistManager.shufflePlaylist();
         break;
       case 'reset':
-        playlistManager.resetPlaylist();
+        window.playlistManager.resetPlaylist();
         break;
     }
     sendResponse({ success: true });
@@ -535,9 +653,13 @@ window.loadNewVideo = async function(videoId) {
 // Add cleanup on page unload
 window.addEventListener('unload', () => {
     // Clear observers
-    if (window.playlistObserver) window.playlistObserver.disconnect();
-    if (window.headerObserver) window.headerObserver.disconnect();
-    
-    // Clear intervals
-    if (window.setupInterval) clearInterval(window.setupInterval);
+    if (window.playlistManager) {
+        if (window.playlistManager.playlistObserver) window.playlistManager.playlistObserver.disconnect();
+        if (window.playlistManager.headerObserver) window.playlistManager.headerObserver.disconnect();    
+        if (window.playlistManager.domObserver) window.playlistManager.domObserver.disconnect();
+        // Clear intervals
+        if (window.playlistManager.setupInterval) {
+          clearInterval(window.playlistManager.setupInterval);
+        }
+    }
 }); 
