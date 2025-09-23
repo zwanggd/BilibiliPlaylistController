@@ -11,29 +11,149 @@ function debounce(func, wait) {
     };
 }
 
-// Check if extension has necessary permissions and DOM is ready
-function checkPermissionsAndInitialize() {
-    // Check if we have access to chrome APIs
-    if (!chrome || !chrome.runtime) {
-        console.error('[PlaylistManager] Chrome extension APIs not available');
-        return false;
+// Global state for manual activation
+let isActivated = false;
+let activationButton = null;
+
+// Check if we're on a valid Bilibili page
+function isValidBilibiliPage() {
+    return window.location.hostname.includes('bilibili.com') && 
+           window.location.pathname.includes('/video/');
+}
+
+// Check if there's a playlist on current page
+function hasPlaylist() {
+    return document.querySelector('.video-pod__list') || 
+           document.querySelector('.video-section-list');
+}
+
+// Create activation button
+function createActivationButton() {
+    if (activationButton || !isValidBilibiliPage() || !hasPlaylist()) return;
+
+    // Wait for a good place to put the button - prioritize playlist header
+    const targetArea = document.querySelector('.video-pod__header .header-top .left') ||
+                      document.querySelector('.video-pod__header .header-top') ||
+                      document.querySelector('.video-pod__header');
+    
+    if (!targetArea) {
+        console.log('[PlaylistManager] No suitable place for activation button found yet');
+        return;
     }
 
-    // Check if we're on the correct domain
-    if (!window.location.hostname.includes('bilibili.com')) {
-        console.log('[PlaylistManager] Not on Bilibili domain, skipping initialization');
-        return false;
+    activationButton = document.createElement('div');
+    activationButton.className = 'playlist-activation-btn';
+    activationButton.style.cssText = `
+        display: inline-flex;
+        align-items: center;
+        margin-left: 12px;
+        padding: 4px 12px;
+        background: linear-gradient(135deg, #00a1d6, #0084c7);
+        color: white;
+        border-radius: 16px;
+        font-size: 12px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        user-select: none;
+        box-shadow: 0 2px 4px rgba(0,161,214,0.3);
+    `;
+    
+    activationButton.innerHTML = `
+        <svg style="width: 14px; height: 14px; margin-right: 4px;" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+        </svg>
+        启用播放列表控制
+    `;
+
+    // Hover effects
+    activationButton.addEventListener('mouseenter', () => {
+        activationButton.style.transform = 'translateY(-1px)';
+        activationButton.style.boxShadow = '0 4px 8px rgba(0,161,214,0.4)';
+    });
+    
+    activationButton.addEventListener('mouseleave', () => {
+        activationButton.style.transform = 'translateY(0)';
+        activationButton.style.boxShadow = '0 2px 4px rgba(0,161,214,0.3)';
+    });
+
+    // Click handler
+    activationButton.addEventListener('click', activateExtension);
+
+    // Insert the button in the most appropriate place
+    if (targetArea.classList.contains('left')) {
+        // If it's the .left container, append directly
+        targetArea.appendChild(activationButton);
+    } else if (targetArea.querySelector('.left')) {
+        // If it contains a .left element, append to that
+        targetArea.querySelector('.left').appendChild(activationButton);
+    } else {
+        // Otherwise append to the target area itself
+        targetArea.appendChild(activationButton);
     }
 
-    // Check if document is ready
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => {
-            setTimeout(initializePlaylistManager, 500);
-        });
-        return false;
-    }
+    console.log('[PlaylistManager] Activation button created');
+}
 
-    return true;
+// Activate the extension
+async function activateExtension() {
+    try {
+        if (isActivated) {
+            console.log('[PlaylistManager] Already activated');
+            return;
+        }
+
+        // Update button to show loading state
+        if (activationButton) {
+            activationButton.innerHTML = `
+                <svg style="width: 14px; height: 14px; margin-right: 4px; animation: spin 1s linear infinite;" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12,4V2A10,10 0 0,0 2,12H4A8,8 0 0,1 12,4Z" />
+                </svg>
+                激活中...
+            `;
+            activationButton.style.pointerEvents = 'none';
+        }
+
+        console.log('[PlaylistManager] Activating extension...');
+        
+        // Initialize the playlist manager
+        if (!window.playlistManager) {
+            window.playlistManager = new BilibiliPlaylistManager();
+        }
+        
+        // Manually activate the playlist manager
+        window.playlistManager.activate();
+
+        isActivated = true;
+
+        // Update button to show activated state
+        if (activationButton) {
+            activationButton.innerHTML = `
+                <svg style="width: 14px; height: 14px; margin-right: 4px;" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                </svg>
+                已启用
+            `;
+            activationButton.style.background = '#52c41a';
+            activationButton.style.pointerEvents = 'none';
+        }
+
+        console.log('[PlaylistManager] Extension activated successfully');
+
+    } catch (error) {
+        console.error('[PlaylistManager] Activation failed:', error);
+        
+        // Show error and reset button
+        if (activationButton) {
+            activationButton.innerHTML = `
+                <svg style="width: 14px; height: 14px; margin-right: 4px;" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                </svg>
+                激活失败，点击重试
+            `;
+            activationButton.style.background = '#ff4d4f';
+            activationButton.style.pointerEvents = 'auto';
+        }
+    }
 }
 
 // Enhanced DOM ready detection
@@ -45,49 +165,21 @@ function whenDOMReady(callback) {
     }
 }
 
-// Initialize the playlist manager with proper error handling
-function initializePlaylistManager() {
-    try {
-        if (window.playlistManager) {
-            console.log('[PlaylistManager] Already initialized, skipping');
-            return;
-        }
-
-        console.log('[PlaylistManager] Initializing...');
-        window.playlistManager = new BilibiliPlaylistManager();
-        console.log('[PlaylistManager] Initialized successfully');
-    } catch (error) {
-        console.error('[PlaylistManager] Initialization failed:', error);
-        
-        // Show user-friendly error message
-        const errorMsg = document.createElement('div');
-        errorMsg.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            padding: 10px 20px;
-            background: rgba(255, 140, 0, 0.9);
-            color: white;
-            border-radius: 4px;
-            z-index: 9999;
-            font-size: 12px;
-            max-width: 300px;
-        `;
-        errorMsg.innerHTML = `
-            <div>播放列表控制扩展加载失败</div>
-            <div style="font-size: 11px; margin-top: 5px; opacity: 0.9;">
-                请刷新页面或检查扩展权限设置
-            </div>
-        `;
-        document.body.appendChild(errorMsg);
-        setTimeout(() => errorMsg.remove(), 5000);
-    }
-}
-
 class BilibiliPlaylistManager {
   constructor() {
     this.originalOrder = [];
     this.buttonsAdded = false;
+    // Don't auto-init, wait for manual activation
+    console.log('[PlaylistManager] Instance created, waiting for manual initialization');
+  }
+
+  // Manual initialization method
+  activate() {
+    if (this.buttonsAdded) {
+      console.log('[PlaylistManager] Already activated');
+      return;
+    }
+    console.log('[PlaylistManager] Starting manual activation...');
     this.init();
   }
 
@@ -565,26 +657,62 @@ class BilibiliPlaylistManager {
   }
 }
 
-// Initialize the playlist manager with proper timing and error handling
-if (checkPermissionsAndInitialize()) {
-    // Document is ready and permissions are available
-    setTimeout(initializePlaylistManager, 100);
-} else {
-    // Will be initialized via event listener in checkPermissionsAndInitialize
-    console.log('[PlaylistManager] Waiting for DOM ready or permission check...');
+// Initialize the activation button system
+function initActivationSystem() {
+    if (!isValidBilibiliPage()) {
+        console.log('[PlaylistManager] Not on valid Bilibili page, skipping');
+        return;
+    }
+
+    console.log('[PlaylistManager] Setting up activation system...');
+    
+    // Try to create activation button immediately
+    createActivationButton();
+    
+    // Also set up a periodic check in case the DOM changes
+    let attempts = 0;
+    const maxAttempts = 10;
+    
+    const checkInterval = setInterval(() => {
+        attempts++;
+        
+        // Only create button if we have a playlist and no button exists yet
+        if (hasPlaylist() && !activationButton) {
+            createActivationButton();
+        }
+        
+        if (activationButton || attempts >= maxAttempts) {
+            clearInterval(checkInterval);
+            console.log(`[PlaylistManager] Activation system setup complete (${attempts}/${maxAttempts})`);
+        }
+    }, 1000);
 }
+
+// Add CSS for spin animation
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+`;
+document.head.appendChild(style);
+
+// Start the activation system when DOM is ready
+whenDOMReady(() => {
+    setTimeout(initActivationSystem, 500);
+});
 
 // Listen for messages from popup
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   try {
-    // Ensure playlist manager is initialized
-    if (!window.playlistManager) {
-      console.log('[PlaylistManager] Not initialized, attempting to initialize...');
-      initializePlaylistManager();
-      
-      if (!window.playlistManager) {
-        throw new Error('Playlist manager not available');
-      }
+    // Check if extension is activated
+    if (!isActivated || !window.playlistManager) {
+      sendResponse({ 
+        success: false, 
+        error: '扩展未激活，请先点击页面上的"启用播放列表控制"按钮' 
+      });
+      return true;
     }
 
     switch (request.action) {
