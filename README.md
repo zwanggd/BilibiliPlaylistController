@@ -1,69 +1,39 @@
 # Bilibili Playlist Controller / 哔哩哔哩合集播放控制
 
-[English](#english) | [中文](#中文)
-
-## English
-
-A Chrome extension that enhances Bilibili's playlist functionality by adding shuffle, reverse, and reset controls.
-
-### Features
-- **Shuffle**: Randomly reorder videos in the playlist
-- **Reverse**: Play videos in reverse order
-- **Reset**: Restore the original playlist order
-- **Simple Interface**: Controls appear next to the video title
-
-### Privacy & Permissions
-- Only runs on bilibili.com
-- No data collection
-- No external connections except to Bilibili's own API
-- Minimal permissions required
-- All operations are performed locally
-
-### Installation
-1. Install from Chrome Web Store (link coming soon)
-2. The controls will automatically appear next to playlist titles on Bilibili
-
-### Usage
-Look for three new buttons next to the video title when viewing a Bilibili playlist:
-- 🔄 Shuffle: Randomly reorder the playlist
-- ↑↓ Reverse: Reverse the current playlist order
-- ⟲ Reset: Restore the original playlist order
-
-#### English
-- This extension only works on Bilibili's playlist page, don't forget to turn on auto-play
+[Chrome Web Store](https://chromewebstore.google.com/detail/daboeggiphdhiiacmbkbmacfehomkhom) · [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/giopnhjlmcholpmjbcdcmpndifgefich) · [反馈 / Issues](https://github.com/zwanggd/BilibiliPlaylistController/issues)
 
 ## 中文
 
-一个增强哔哩哔哩合集播放功能的 Chrome 扩展，添加了随机播放、倒序播放和重置顺序的控制按钮。
+为 B 站网页端合集和独立播单提供倒序、随机、重置，以及上一集和下一集。
 
-### 功能特点
-- **随机播放**：随机打乱视频播放顺序
-- **倒序播放**：反转视频播放顺序
-- **重置顺序**：恢复原始播放顺序
-- **简洁界面**：控制按钮直接显示在视频标题旁
+1. 打开合集中的任意视频，或进入 B 站的独立播单播放页。
+2. 点击浏览器工具栏里的扩展图标，再点击「启用」。
+3. 在右侧合集标题下选择排序方式。要按新顺序连播，在 B 站播放器里选择「自动切集」。
 
-### 隐私和权限
-- 仅在哔哩哔哩网站运行
-- 不收集任何数据
-- 除了哔哩哔哩自身API外不连接任何外部服务
-- 仅使用最小必要权限
-- 所有操作都在本地执行
+随机顺序从当前视频开始，其余条目各播放一次。合集内仍按 B 站原顺序播放各分 P，到最后一 P 才切换到自定义顺序里的下一条。独立播单需加载完整才可启用。排序仅在当前标签页有效；扩展不收集数据，播单分页由 B 站原页面处理。
 
-### 安装方法
-1. 从 Chrome 应用商店安装（链接即将推出）
-2. 安装后即可在哔哩哔哩合集视频页面看到控制按钮
+## English
 
-### 使用方法
-在观看哔哩哔哩合集视频时，标题旁会出现三个新按钮：
-- 倒序：反转当前播放列表顺序
-- 随机：随机打乱播放列表顺序
-- 重置：恢复原始播放列表顺序
+Reverse, shuffle, or reset a Bilibili collection or standalone playlist and move between videos.
 
-#### 中文
-- 此扩展仅在哔哩哔哩合集视频页面有效, 别忘记打开自动连播
+1. Open a video in a collection or open a standalone playlist player.
+2. Open the extension from the browser toolbar and choose **Enable**.
+3. Find the controls under the collection title. Keep Bilibili's automatic episode switching enabled to play the reordered list continuously.
 
----
+Shuffle starts from the playing video and visits each remaining entry once. Parts play in their original order within each video. A standalone playlist must load completely before it can be reordered. Changes stay in the current tab, and pagination uses Bilibili's own page. The extension does not collect data.
+
+## Development
+
+```sh
+npm ci
+npm test
+npx playwright-core install chromium
+npm run test:extension
+npm run test:live
+```
+
+`npm test` runs against locally installed Chrome and Edge. Set `BPC_TEST_BROWSERS=chrome` or `BPC_TEST_BROWSERS=msedge` to run one browser. `test:extension` loads the real manifest and popup in a temporary Chromium profile. `test:live` runs the content script on public Bilibili pages without signing in; optionally set `BPC_LIVE_BROWSER=chrome` or `BPC_LIVE_BROWSER=msedge`. See [TESTING.md](TESTING.md) for the live-site checklist.
 
 ### Contact / 联系方式
-- Email: wang306257598@gmail.com
-- Personal Website: [https://zwanggd.github.io/personal-website/](https://zwanggd.github.io/personal-website/) 
+
+[Personal website / 个人主页](https://zwanggd.github.io/personal-website/) · [Email](mailto:wang306257598@gmail.com)

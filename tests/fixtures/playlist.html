@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Standalone playlist fixture</title>
+<div id="bilibili-player">
+  <div class="bpx-player-video-wrap"><video muted></video></div>
+  <button class="bpx-player-ctrl-next">Native next</button>
+  <div class="bpx-player-ctrl-setting-handoff-content"><input type="radio" value="0" checked></div>
+</div>
+<div class="playlist-container--right">
+  <div class="action-list-container">
+    <div class="action-list-header">
+      <div class="header-left"><span class="list-title">My playlist</span><span class="list-count"></span></div>
+    </div>
+    <div class="action-list" style="height:100px; overflow:auto">
+      <div class="action-list-inner">
+        <div id="actionListAheadAnchor"></div>
+        <div class="action-list-content"></div>
+        <div id="actionListBehindAnchor"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const ids = Array.from({ length: 7 }, (_, i) => `BV${String(i + 1).padStart(10, '0')}`);
+  const scroller = document.querySelector('.action-list');
+  const list = document.querySelector('.action-list-content');
+  const count = document.querySelector('.list-count');
+  const disabledPagination = new URLSearchParams(location.search).has('incomplete');
+  const countUnavailableEntries = new URLSearchParams(location.search).has('unavailable');
+  let left = 1;
+  let right = 5;
+  let loading = false;
+  window.calls = [];
+  function render() {
+    const current = new URLSearchParams(location.search).get('bvid');
+    count.textContent = `${ids.indexOf(current) + 1}/${ids.length + (countUnavailableEntries ? 2 : 0)}`;
+    document.querySelector('#actionListAheadAnchor').style.display = left === 0 ? 'none' : '';
+    document.querySelector('#actionListBehindAnchor').style.display = right === ids.length ? 'none' : '';
+    list.innerHTML = ids.slice(left, right).map((id, i) => `
+      <div class="action-list-item-wrap" data-key="${id}" data-index="2_${left + i + 1}" style="height:40px">
+        <div class="action-list-item"><div class="singlep-list-item-inner"><div class="main">${id}</div></div></div>
+      </div>`
+    ).join('');
+  }
+  scroller.addEventListener('scroll', () => {
+    if (disabledPagination || loading) return;
+    const loadAhead = scroller.scrollTop === 0 && left > 0;
+    const loadBehind = scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight && right < ids.length;
+    if (!loadAhead && !loadBehind) return;
+    loading = true;
+    setTimeout(() => {
+      if (loadAhead) left--;
+      if (loadBehind) right++;
+      calls.push(['page', loadAhead ? 'start' : 'end']);
+      render();
+      loading = false;
+    }, 25);
+  });
+  list.addEventListener('click', event => {
+    const row = event.target.closest('.action-list-item-wrap');
+    if (!row) return;
+    calls.push(['row', row.dataset.key]);
+    history.pushState(null, '', `/list/ml100?oid=${row.dataset.index.split('_').at(-1)}&bvid=${row.dataset.key}`);
+    render();
+  });
+  function end() {
+    const video = document.querySelector('video');
+    Object.defineProperty(video, 'ended', { value: true, configurable: true });
+    video.dispatchEvent(new Event('ended'));
+    delete video.ended;
+  }
+  document.querySelector('video').addEventListener('ended', () => calls.push(['native', 'ended']));
+  document.querySelector('.bpx-player-ctrl-next').addEventListener('click', () => calls.push(['native', 'next']));
+  render();
+</script>

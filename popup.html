@@ -169,13 +169,9 @@
     <div class="title">Bilibili Playlist Controller</div>
     <div class="subtitle">哔哩哔哩合集播放控制</div>
     
-    <div class="description">
-      步骤一：请点击按钮以授权<br>
-      步骤二：如授权成功，请再次点击按钮以启用功能<br>
-      步骤三：就能在视频标题旁边找到播放列表控制按钮！<br>
-    </div>
+    <div class="description" role="status">正在检查当前标签页…</div>
 
-    <button class="donate-btn" id="permissionBtn">启动授权</button>
+    <button class="donate-btn" id="permissionBtn" disabled>启用</button>
     
     <button class="donate-btn" id="donateBtn">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -198,4 +194,4 @@
 
   <script src="popup.js"></script>
 </body>
-</html> 
+</html>

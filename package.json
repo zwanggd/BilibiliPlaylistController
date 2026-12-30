@@ -1,0 +1,12 @@
+{
+  "name": "bilibili-playlist-controller",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/extension.test.cjs",
+    "test:extension": "node --test tests/manifest.smoke.cjs",
+    "test:live": "node --test tests/live.smoke.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.61.1"
+  }
+}

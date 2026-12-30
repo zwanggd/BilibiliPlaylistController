@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Collection player fixture</title>
+<div id="bilibili-player">
+  <div class="bpx-player-video-wrap"><video muted></video></div>
+  <button class="bpx-player-ctrl-prev">Native previous</button>
+  <button class="bpx-player-ctrl-next">Native next</button>
+  <div class="bpx-player-ctrl-setting-handoff-content">
+    <label><input name="handoff" type="radio" value="0" checked> Auto advance</label>
+    <label><input name="handoff" type="radio" value="2"> Pause after playback</label>
+  </div>
+  <label class="bpx-player-ctrl-setting-loop"><input type="checkbox"> Loop</label>
+</div>
+<div id="sidebar"></div>
+<script>
+  const ids = ['BV0000000001', 'BV0000000002', 'BV0000000003', 'BV0000000004'];
+  window.calls = [];
+  function go(id, part = 1) {
+    history.pushState(null, '', `/video/${id}/${part > 1 ? `?p=${part}` : ''}`);
+    for (const row of document.querySelectorAll('.video-pod__item')) {
+      if (row.dataset.key === id) row.dataset.scrolled = 'true';
+      else delete row.dataset.scrolled;
+      row.querySelectorAll('.page-item').forEach((item, i) =>
+        item.classList.toggle('active', row.dataset.key === id && i + 1 === part));
+    }
+    window.dispatchEvent(new Event('fixture-change'));
+  }
+  function mount({ season = 100, ids: members = ids, multi = null, count = members.length, grouped, section } = {}) {
+    const activePart = Number(new URL(location.href).searchParams.get('p') || 1);
+    const markup = members.map(id =>
+      `<div class="video-pod__item" data-key="${id}"${location.pathname.includes(id) ? ' data-scrolled="true"' : ''}>
+        ${id === multi ? `<div class="multi-p"><div class="head">${id}</div><div class="page-list">
+          ${[1, 2, 3].map(p => `<div class="page-item${p === activePart && location.pathname.includes(id) ? ' active' : ''}" data-part="${p}">Part ${p}</div>`).join('')}
+        </div></div>` : `<div class="single-p">${id}</div>`}
+      </div>`
+    ).join('');
+    document.querySelector('#sidebar').innerHTML = `
+      <div class="video-pod">
+        <div class="video-pod__header">
+          <div class="header-top"><div class="left">
+            ${season ? `<a href="https://space.bilibili.com/123/channel/collectiondetail?sid=${season}">Collection</a>` : 'Multi-part video'}
+            <span>（2/${count}）</span>
+          </div></div>
+        </div>
+        ${grouped ? `<div class="video-pod__slide"><div class="slide-inner">
+          ${grouped.map((_, i) => `<div class="slide-item${i === section ? ' active' : ''}" data-slide-value="${i + 1}">Section ${i + 1}</div>`).join('')}
+        </div></div>` : ''}
+        <div class="video-pod__body"><div class="video-pod__list">${markup}</div></div>
+      </div>`;
+  }
+  function mountGrouped(grouped, { section = 0, multi = null, season = 100 } = {}) {
+    window.__INITIAL_STATE__ = {
+      videoData: { ugc_season: { id: season, sections: grouped.map((members, i) => ({
+        id: i + 1,
+        episodes: members.map(bvid => ({ bvid, pages: Array(bvid === multi ? 3 : 1).fill({}) }))
+      })) } }
+    };
+    window.showSection = i => mount({ season, ids: grouped[i], multi, grouped, section: i, count: grouped.flat().length });
+    showSection(section);
+  }
+  document.querySelector('#sidebar').addEventListener('click', event => {
+    const section = event.target.closest('.slide-item[data-slide-value]');
+    if (section) {
+      const number = Number(section.dataset.slideValue);
+      calls.push(['section', number]);
+      if (!window.deferSection) setTimeout(() => showSection(number - 1), 20);
+      return;
+    }
+    const part = event.target.closest('.page-item');
+    if (part) {
+      const id = part.closest('.video-pod__item').dataset.key;
+      calls.push(['part', id, Number(part.dataset.part)]);
+      go(id, Number(part.dataset.part));
+      return;
+    }
+    const row = event.target.closest('.single-p')?.parentElement;
+    if (!row) return;
+    const id = row.dataset.key;
+    calls.push(['row', id]);
+    if (!window.deferNavigation) go(id);
+  });
+  document.querySelector('.bpx-player-ctrl-next').addEventListener('click', () => calls.push(['native', 'next']));
+  document.querySelector('.bpx-player-ctrl-prev').addEventListener('click', () => calls.push(['native', 'prev']));
+  document.querySelector('video').addEventListener('ended', () => {
+    calls.push(['native', 'ended']);
+    if (window.nativeEnd) nativeEnd();
+  });
+  function end() {
+    const video = document.querySelector('video');
+    Object.defineProperty(video, 'ended', { value: true, configurable: true });
+    video.dispatchEvent(new Event('ended'));
+    delete video.ended;
+  }
+  if (!new URL(location.href).searchParams.has('empty')) mount();
+</script>
